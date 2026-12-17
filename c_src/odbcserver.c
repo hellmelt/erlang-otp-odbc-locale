@@ -109,6 +109,7 @@
 #ifdef UNIX
 #include <unistd.h>
 #include <netinet/tcp.h>
+#include <locale.h>
 #endif 
 
 #if defined WIN32
@@ -308,6 +309,13 @@ int main(void)
     byte *msg = NULL;
     char *temp = NULL, *supervisor_port = NULL, *odbc_port = NULL;
     size_t length;
+#ifdef UNIX
+    if (setlocale(LC_ALL, "") == NULL) {
+        fprintf(stderr, "Failed to activate locale from environment\n");
+        DO_EXIT(EXIT_FAILURE);
+    }
+#endif
+
 #ifdef WIN32
     _setmode(_fileno( stdin),  _O_BINARY);
 #endif
