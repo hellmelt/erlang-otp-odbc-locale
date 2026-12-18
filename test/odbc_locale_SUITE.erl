@@ -21,9 +21,13 @@
     wide_character_roundtrip/1
 ]).
 
--define(LATIN1_VALUE, <<$K, 16#E4, $r, $a>>).
--define(UTF8_VALUE, <<"Kära"/utf8>>).
--define(UTF16LE_VALUE, <<$K, 0, 16#E4, 0, $r, 0, $a, 0>>).
+-define(TEST_STRING, "Kära Östanå $Ärånö!").
+-define(LATIN1_VALUE,
+    unicode:characters_to_binary(?TEST_STRING, unicode, latin1)).
+-define(UTF8_VALUE,
+    unicode:characters_to_binary(?TEST_STRING, unicode, utf8)).
+-define(UTF16LE_VALUE,
+    unicode:characters_to_binary(?TEST_STRING, unicode, {utf16, little})).
 
 suite() ->
     [{timetrap, {minutes, 5}}].
@@ -201,9 +205,15 @@ assert_database_value(Table, Config) ->
     Result = odbc:sql_query(Conn, database_value_query(Table, Config)),
     case db(Config) of
         mssql ->
-            ?assertEqual([228, 4, utf16le("0x4be47261")], selected_row(Result));
+            ?assertEqual(
+                [228, 19, utf16le("0x4be4726120d67374616ee52024c472e56ef621")],
+                selected_row(Result)
+            );
         postgres ->
-            ?assertEqual([228, 5, <<"4bc3a47261">>], selected_row(Result))
+            ?assertEqual(
+                [228, 25, <<"4bc3a4726120c3967374616ec3a52024c38472c3a56ec3b621">>],
+                selected_row(Result)
+            )
     end.
 
 assert_database_value_is_not_correct(Table, Config) ->
@@ -211,8 +221,10 @@ assert_database_value_is_not_correct(Table, Config) ->
     Result = odbc:sql_query(Conn, database_value_query(Table, Config)),
     Expected =
         case db(Config) of
-            mssql -> [228, 4, utf16le("0x4be47261")];
-            postgres -> [228, 5, <<"4bc3a47261">>]
+            mssql ->
+                [228, 19, utf16le("0x4be4726120d67374616ee52024c472e56ef621")];
+            postgres ->
+                [228, 25, <<"4bc3a4726120c3967374616ec3a52024c38472c3a56ec3b621">>]
         end,
     ?assertNotEqual(Expected, selected_row(Result)).
 
@@ -222,11 +234,21 @@ assert_wide_database_value(Table, Config) ->
     case db(Config) of
         mssql ->
             ?assertEqual(
-                [228, 8, utf16le("0x4b00e40072006100")],
+                [
+                    228,
+                    38,
+                    utf16le(
+                        "0x4b00e400720061002000d6007300740061006e00e500"
+                        "20002400c4007200e5006e00f6002100"
+                    )
+                ],
                 selected_row(Result)
             );
         postgres ->
-            ?assertEqual([228, 5, <<"4bc3a47261">>], selected_row(Result))
+            ?assertEqual(
+                [228, 25, <<"4bc3a4726120c3967374616ec3a52024c38472c3a56ec3b621">>],
+                selected_row(Result)
+            )
     end.
 
 database_value_query(Table, Config) ->
